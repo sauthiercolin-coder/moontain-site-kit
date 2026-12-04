@@ -6,7 +6,10 @@ import { NOMBRE_AGENDA } from './evenements'
 export interface RepeatableFieldConfig {
   key: string
   label: string
-  kind: 'text' | 'textarea' | 'image' | 'date' | 'boolean'
+  /** `lien` : une adresse — l'inspecteur propose les pages du site et dit où
+   *  elle mène (voir editors/destinations.ts). Un éditeur qui ne connaît pas ce
+   *  genre peut le traiter comme `text`. */
+  kind: 'text' | 'textarea' | 'image' | 'date' | 'boolean' | 'lien'
 }
 
 export interface SectionVariant {
@@ -82,7 +85,7 @@ export const SECTION_TYPES: Record<SectionType, SectionTypeDef> = {
       { key: 'image', label: 'Image (fond au survol en variante Navigation)', kind: 'image' },
       { key: 'caption', label: 'Texte alternatif de l’image (accessibilité)', kind: 'text' },
       { key: 'eyebrow', label: 'Numéro (ex. 01)', kind: 'text' },
-      { key: 'href', label: 'Lien (ex. /galerie/collections)', kind: 'text' },
+      { key: 'href', label: 'Lien (ex. /galerie/collections)', kind: 'lien' },
     ],
     defaultContent: { items: [] },
   },
@@ -93,7 +96,7 @@ export const SECTION_TYPES: Record<SectionType, SectionTypeDef> = {
       { key: 'description', label: 'Description', kind: 'textarea' },
       { key: 'image', label: 'Image (certains gabarits l’affichent)', kind: 'image' },
       { key: 'caption', label: 'Texte alternatif de l’image (accessibilité)', kind: 'text' },
-      { key: 'href', label: 'Lien (optionnel, ex. /prestations)', kind: 'text' },
+      { key: 'href', label: 'Lien (optionnel, ex. /prestations)', kind: 'lien' },
     ],
     defaultContent: { items: [] },
   },
@@ -121,7 +124,7 @@ export const SECTION_TYPES: Record<SectionType, SectionTypeDef> = {
       { key: 'description', label: 'Description', kind: 'textarea' },
       { key: 'image', label: 'Image', kind: 'image' },
       { key: 'caption', label: 'Texte alternatif de l’image (accessibilité)', kind: 'text' },
-      { key: 'href', label: 'Lien (optionnel, ex. /prestations/comptabilite)', kind: 'text' },
+      { key: 'href', label: 'Lien (optionnel, ex. /prestations/comptabilite)', kind: 'lien' },
     ],
     defaultContent: { items: [] },
   },
@@ -211,7 +214,7 @@ export const SECTION_TYPES: Record<SectionType, SectionTypeDef> = {
     fields: [
       { key: 'name', label: 'Nom', kind: 'text' },
       { key: 'image', label: 'Logo', kind: 'image' },
-      { key: 'url', label: 'Lien (optionnel)', kind: 'text' },
+      { key: 'url', label: 'Lien (optionnel)', kind: 'lien' },
     ],
     defaultContent: { items: [] },
   },
