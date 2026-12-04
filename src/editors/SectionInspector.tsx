@@ -7,6 +7,7 @@ import { ICONES_LIBRE, ICONES_LIEN } from '../types'
 import type { SectionType } from '../types'
 import type { ImagePickerComponent } from './types'
 import { decrireLien, type DestinationLien } from './destinations'
+import { cleEffective } from './alias'
 
 // Inspecteur de sections structuré (blocs pliables, libellés clairs, aide
 // contextuelle). Partagé par le CMS Moontain et l'espace client — même
@@ -79,6 +80,9 @@ interface FieldSpec {
    *  refuser l'enregistrement du bloc entier. */
   min?: number
   max?: number
+  /** L'autre nom sous lequel la valeur peut être enregistrée (`button` pour
+   *  `cta`). L'inspecteur lit et écrit là où elle vit — voir alias.ts. */
+  alias?: string
 }
 interface GroupSpec { title: string; fields: FieldSpec[] }
 
@@ -146,10 +150,10 @@ const SINGLETON_SPECS: Partial<Record<SectionType, GroupSpec[]>> = {
       { key: 'subtext', label: 'Sous-titre', kind: 'textarea' },
     ] },
     { title: 'Boutons', fields: [
-      { key: 'cta', label: 'Bouton principal', kind: 'text' },
-      { key: 'ctaHref', label: 'Lien du bouton principal', help: 'Une page du site (ex. /contact) ou une adresse complète. Sans lien, certains gabarits n’affichent pas le bouton.', kind: 'lien' },
-      { key: 'cta2', label: 'Bouton secondaire', kind: 'text' },
-      { key: 'cta2Href', label: 'Lien du bouton secondaire', kind: 'lien' },
+      { key: 'cta', alias: 'button', label: 'Bouton principal', kind: 'text' },
+      { key: 'ctaHref', alias: 'buttonHref', label: 'Lien du bouton principal', help: 'Une page du site (ex. /contact) ou une adresse complète. Sans lien, certains gabarits n’affichent pas le bouton.', kind: 'lien' },
+      { key: 'cta2', alias: 'button2', label: 'Bouton secondaire', kind: 'text' },
+      { key: 'cta2Href', alias: 'button2Href', label: 'Lien du bouton secondaire', kind: 'lien' },
     ] },
     { title: 'Image de fond', fields: [
       { key: 'image', label: 'Image principale', help: 'Format paysage recommandé.', kind: 'image' },
@@ -232,8 +236,8 @@ const SINGLETON_SPECS: Partial<Record<SectionType, GroupSpec[]>> = {
       { key: 'imageAlt', label: 'Texte alternatif de l’image (accessibilité)', kind: 'text' },
     ] },
     { title: 'Bouton et signature', fields: [
-      { key: 'cta', label: 'Bouton (optionnel)', kind: 'text' },
-      { key: 'ctaHref', label: 'Lien du bouton', help: 'Sans lien, certains gabarits n’affichent pas le bouton.', kind: 'lien' },
+      { key: 'cta', alias: 'button', label: 'Bouton (optionnel)', kind: 'text' },
+      { key: 'ctaHref', alias: 'buttonHref', label: 'Lien du bouton', help: 'Sans lien, certains gabarits n’affichent pas le bouton.', kind: 'lien' },
       { key: 'signature', label: 'Signature', help: 'Ex. « David Roh, directeur ». Sous le texte.', kind: 'text' },
       { key: 'signatureImage', label: 'Image de signature', kind: 'image' },
     ] },
@@ -387,7 +391,7 @@ function ImageList({ value, onChange, ImagePicker }: { value: any; onChange: (v:
 function SingletonInspector({ type, content, onChange, ImagePicker }: {
   type: SectionType; content: Obj; onChange: (c: Obj) => void; ImagePicker?: ImagePickerComponent
 }) {
-  const groups = SINGLETON_SPECS[type] ?? [{ title: 'Contenu', fields: Object.keys(content ?? {}).map(k => ({ key: k, label: k, kind: 'text' as Kind })) }]
+  const groups = SINGLETON_SPECS[type] ?? [{ title: 'Contenu', fields: Object.keys(content ?? {}).map((k): FieldSpec => ({ key: k, label: k, kind: 'text' })) }]
   const set = (key: string, v: any) => onChange({ ...content, [key]: v })
   const hasImages = groups.some(g => g.fields.some(f => f.kind === 'image' || f.kind === 'imagelist'))
   const ratio = (content.ratio as string | undefined) ?? 'auto'
@@ -397,7 +401,10 @@ function SingletonInspector({ type, content, onChange, ImagePicker }: {
         <details key={g.title} className="insp-group" open>
           <summary><span className="insp-summary-title">{g.title}</span><Caret /></summary>
           <div className="insp-fields">
-            {g.fields.map(f => <Field key={f.key} spec={f} value={content?.[f.key]} onChange={v => set(f.key, v)} ImagePicker={ImagePicker} />)}
+            {g.fields.map(f => {
+              const cle = cleEffective(content, f.key, f.alias)
+              return <Field key={f.key} spec={f} value={content?.[cle]} onChange={v => set(cle, v)} ImagePicker={ImagePicker} />
+            })}
           </div>
         </details>
       ))}
