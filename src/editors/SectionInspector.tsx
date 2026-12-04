@@ -1,11 +1,12 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { createContext, useContext, useRef, useState } from 'react'
 import { SECTION_TYPES } from '../section-types'
 import { NOMBRE_AGENDA } from '../evenements'
 import { ICONES_LIBRE, ICONES_LIEN } from '../types'
 import type { SectionType } from '../types'
 import type { ImagePickerComponent } from './types'
+import { decrireLien, type DestinationLien } from './destinations'
 
 // Inspecteur de sections structuré (blocs pliables, libellés clairs, aide
 // contextuelle). Partagé par le CMS Moontain et l'espace client — même
@@ -14,7 +15,57 @@ import type { ImagePickerComponent } from './types'
 // fournis par l'app hôte (voir globals.css / site-editor.css).
 
 type Obj = Record<string, any>
-type Kind = 'text' | 'textarea' | 'image' | 'date' | 'boolean' | 'imagelist' | 'nombre'
+type Kind = 'text' | 'textarea' | 'image' | 'date' | 'boolean' | 'imagelist' | 'nombre' | 'lien'
+
+/** Les pages et modules du site, fournis par l'app hôte (voir SectionInspector).
+ *  Un contexte plutôt qu'une propriété : les champs de lien sont posés à quatre
+ *  profondeurs (bannière, éléments d'une liste, bloc libre, page de liens), et
+ *  faire descendre la liste par chacune aurait touché tous les inspecteurs. */
+const DestinationsCtx = createContext<DestinationLien[] | undefined>(undefined)
+
+/** Le lien d'un bouton. On tape une adresse comme avant — « /contact »,
+ *  « #tarifs », « https://… », « tel: » — ou on choisit une page du site dans
+ *  la liste ; dessous, une ligne dit où mène l'adresse, et prévient quand elle
+ *  ne mène à aucune page. Sans destinations fournies, c'est un champ texte. */
+function ChampLien({ value, placeholder, onChange }: { value: any; placeholder?: string; onChange: (v: any) => void }) {
+  const destinations = useContext(DestinationsCtx)
+  const texte = typeof value === 'string' ? value : ''
+  const champ = <input type="text" value={texte} placeholder={placeholder ?? '/contact, #tarifs ou https://…'} onChange={e => onChange(e.target.value)} style={destinations ? { flex: 1, minWidth: 0 } : undefined} />
+  if (!destinations) return champ
+  const pages = destinations.filter(d => d.genre !== 'module' && !d.alias)
+  const modules = destinations.filter(d => d.genre === 'module' && !d.alias)
+  const desc = decrireLien(texte, destinations)
+  return (
+    <div className="insp-lien">
+      <div style={{ display: 'flex', gap: 6, alignItems: 'stretch' }}>
+        {champ}
+        {destinations.length > 0 && (
+          // Toujours sur « Pages… » : la liste pose une adresse dans le champ,
+          // elle ne garde pas d'état à elle — le champ reste la seule vérité.
+          <select value="" aria-label="Choisir une page du site" title="Choisir une page du site"
+            onChange={e => { if (e.target.value) onChange(e.target.value) }}
+            style={{ flex: '0 0 auto', width: 'auto', maxWidth: '45%' }}>
+            <option value="">Pages…</option>
+            <optgroup label="Pages">
+              {pages.map(d => <option key={d.href} value={d.href}>{d.label}</option>)}
+            </optgroup>
+            {modules.length > 0 && (
+              <optgroup label="Modules">
+                {modules.map(d => <option key={d.href} value={d.href}>{d.label}</option>)}
+              </optgroup>
+            )}
+          </select>
+        )}
+      </div>
+      {desc && (
+        <p className="insp-help insp-lien-dest" data-douteux={desc.douteux || undefined}
+          style={{ margin: '5px 0 0', ...(desc.douteux ? { color: 'var(--insp-attention, #c98a2e)' } : {}) }}>
+          {desc.texte}
+        </p>
+      )}
+    </div>
+  )
+}
 interface FieldSpec {
   key: string; label: string; help?: string; kind: Kind; placeholder?: string
   /**
@@ -96,9 +147,9 @@ const SINGLETON_SPECS: Partial<Record<SectionType, GroupSpec[]>> = {
     ] },
     { title: 'Boutons', fields: [
       { key: 'cta', label: 'Bouton principal', kind: 'text' },
-      { key: 'ctaHref', label: 'Lien du bouton principal', help: 'Une page du site (ex. /contact) ou une adresse complète. Sans lien, certains gabarits n’affichent pas le bouton.', kind: 'text' },
+      { key: 'ctaHref', label: 'Lien du bouton principal', help: 'Une page du site (ex. /contact) ou une adresse complète. Sans lien, certains gabarits n’affichent pas le bouton.', kind: 'lien' },
       { key: 'cta2', label: 'Bouton secondaire', kind: 'text' },
-      { key: 'cta2Href', label: 'Lien du bouton secondaire', kind: 'text' },
+      { key: 'cta2Href', label: 'Lien du bouton secondaire', kind: 'lien' },
     ] },
     { title: 'Image de fond', fields: [
       { key: 'image', label: 'Image principale', help: 'Format paysage recommandé.', kind: 'image' },
@@ -128,9 +179,9 @@ const SINGLETON_SPECS: Partial<Record<SectionType, GroupSpec[]>> = {
     ] },
     { title: 'Boutons', fields: [
       { key: 'button', label: 'Libellé du bouton', kind: 'text' },
-      { key: 'buttonHref', label: 'Lien du bouton', help: 'Une page du site (ex. /contact) ou une adresse complète. Sans lien, certains gabarits n’affichent pas le bouton.', kind: 'text' },
+      { key: 'buttonHref', label: 'Lien du bouton', help: 'Une page du site (ex. /contact) ou une adresse complète. Sans lien, certains gabarits n’affichent pas le bouton.', kind: 'lien' },
       { key: 'button2', label: 'Second bouton (optionnel)', kind: 'text' },
-      { key: 'button2Href', label: 'Lien du second bouton', kind: 'text' },
+      { key: 'button2Href', label: 'Lien du second bouton', kind: 'lien' },
     ] },
   ],
   contact: [
@@ -182,7 +233,7 @@ const SINGLETON_SPECS: Partial<Record<SectionType, GroupSpec[]>> = {
     ] },
     { title: 'Bouton et signature', fields: [
       { key: 'cta', label: 'Bouton (optionnel)', kind: 'text' },
-      { key: 'ctaHref', label: 'Lien du bouton', help: 'Sans lien, certains gabarits n’affichent pas le bouton.', kind: 'text' },
+      { key: 'ctaHref', label: 'Lien du bouton', help: 'Sans lien, certains gabarits n’affichent pas le bouton.', kind: 'lien' },
       { key: 'signature', label: 'Signature', help: 'Ex. « David Roh, directeur ». Sous le texte.', kind: 'text' },
       { key: 'signatureImage', label: 'Image de signature', kind: 'image' },
     ] },
@@ -296,6 +347,7 @@ function FieldInput({ kind, value, placeholder, defaultOn, min, max, onChange, I
     ? <ImagePicker value={value} onChange={onChange} />
     : <input value={value ?? ''} placeholder="URL de l'image" onChange={e => onChange(e.target.value)} />
   if (kind === 'imagelist') return <ImageList value={value} onChange={onChange} ImagePicker={ImagePicker} />
+  if (kind === 'lien') return <ChampLien value={value} placeholder={placeholder} onChange={onChange} />
   return <input type="text" value={value ?? ''} placeholder={placeholder} onChange={e => onChange(e.target.value)} />
 }
 
@@ -560,7 +612,7 @@ function LibreInspector({ content, onChange, ImagePicker, studio, business }: {
       case 'bouton': return (
         <>
           <Field spec={{ key: 'texte', label: 'Libellé', kind: 'text' }} value={el.texte} onChange={v => set(i, 'texte', v)} />
-          <Field spec={{ key: 'href', label: 'Destination', kind: 'text', placeholder: '/contact, #tarifs ou https://…' }}
+          <Field spec={{ key: 'href', label: 'Destination', kind: 'lien', placeholder: '/contact, #tarifs ou https://…' }}
             value={el.href} onChange={v => set(i, 'href', v)} />
           <Choix label="Apparence" value={el.apparence ?? 'plein'} onChange={v => set(i, 'apparence', v)}
             options={[['plein', 'Plein'], ['contour', 'Contour']]} />
@@ -1035,7 +1087,7 @@ function LiensInspector({ content, onChange, ImagePicker, business }: {
                     et rien à corriger deux fois le jour où votre numéro change.
                   </p>
                 ) : (
-                  <Field spec={{ key: 'href', label: 'Destination', kind: 'text',
+                  <Field spec={{ key: 'href', label: 'Destination', kind: 'lien',
                     placeholder: 'https://… , /contact, mailto:… ou tel:…' }}
                     value={el.href} onChange={v => setItem(i, 'href', v)} />
                 )}
@@ -1121,7 +1173,7 @@ function LiensInspector({ content, onChange, ImagePicker, business }: {
 
 /** Inspecteur d'une section — remplace le formulaire brut (SectionEditorForm)
  * par une présentation regroupée, relibellée et pliable. Mêmes props. */
-export function SectionInspector({ type, content, onChange, ImagePicker, studio, business, listes }: {
+export function SectionInspector({ type, content, onChange, ImagePicker, studio, business, listes, destinations }: {
   type: SectionType; content: unknown; onChange: (content: unknown) => void; ImagePicker?: ImagePickerComponent
   /** Vrai dans le CMS du studio, absent dans l'éditeur client. Ouvre les
    *  natures d'élément qu'un client ne doit pas pouvoir poser. */
@@ -1132,9 +1184,14 @@ export function SectionInspector({ type, content, onChange, ImagePicker, studio,
   /** Listes de données du site, pour le bloc « liste ». Fournies par l'app
    *  hôte : le kit ne sait pas les lire, et n'a pas à le savoir. */
   listes?: ListeDisponible[]
+  /** Pages et modules du site, pour les champs de lien : on y choisit une
+   *  page, et l'éditeur dit où mène l'adresse saisie. Facultatif : sans liste,
+   *  un lien reste un champ texte, comme avant. */
+  destinations?: DestinationLien[]
 }) {
   const c = (content as Obj) ?? {}
   return (
+    <DestinationsCtx.Provider value={destinations}>
     <div className="insp">
       {type === 'liste'
         ? <ListeInspector content={c} onChange={onChange} listes={listes ?? []} />
@@ -1146,5 +1203,6 @@ export function SectionInspector({ type, content, onChange, ImagePicker, studio,
           ? <RepeatableInspector type={type} content={c} onChange={onChange} ImagePicker={ImagePicker} />
           : <SingletonInspector type={type} content={c} onChange={onChange} ImagePicker={ImagePicker} />}
     </div>
+    </DestinationsCtx.Provider>
   )
 }
