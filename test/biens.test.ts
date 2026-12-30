@@ -85,8 +85,8 @@ describe('le tri', () => {
 
 describe('ce qu’on écrit au visiteur', () => {
   it('le prix, avec des espaces insécables', () => {
-    expect(prixLisible({ prix: 750000, transaction: 'vente' })).toBe('CHF 750 000.–')
-    expect(prixLisible({ prix: 1850, transaction: 'location' })).toBe('CHF 1 850.–/mois')
+    expect(prixLisible({ prix: 750000, transaction: 'vente' })).toBe('CHF 750 000.-')
+    expect(prixLisible({ prix: 1850, transaction: 'location' })).toBe('CHF 1 850.- / mois')
   })
   it('« sur demande » quand il n’y a pas de prix', () => {
     expect(prixLisible({ prixSurDemande: true, transaction: 'vente' })).toBe('Prix sur demande')

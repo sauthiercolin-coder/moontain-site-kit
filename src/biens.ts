@@ -6,6 +6,8 @@
 // disparaître d'un filtre par prix, une demi-pièce qui doit rester une
 // demi-pièce.
 
+import { prixCHF } from './montants'
+
 export type TransactionBien = 'vente' | 'location'
 export type TypeBien = 'appartement' | 'maison' | 'terrain' | 'commercial' | 'parking' | 'immeuble' | 'autre'
 export type StatutBien = 'brouillon' | 'disponible' | 'reserve' | 'vendu' | 'loue'
@@ -70,17 +72,14 @@ export interface FiltresBiens {
 const sansAccent = (s: string) =>
   s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
 
-/** Le prix affiché : « CHF 750 000.– », « 1 850.–/mois », ou « Sur demande ».
+/** Le prix affiché : « CHF 750 000.- », « CHF 1 850.- / mois », ou « Prix sur demande ».
  *  Les espaces sont insécables : un prix coupé en fin de ligne se lit mal. */
 export function prixLisible(b: Pick<Bien, 'prix' | 'prixSurDemande' | 'transaction'>, lang: 'fr' | 'en' = 'fr'): string {
   if (b.prixSurDemande || b.prix == null || !(b.prix > 0)) {
     return lang === 'fr' ? 'Prix sur demande' : 'Price on request'
   }
-  const n = Math.round(b.prix)
-  const groupe = String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
-  const mois = b.transaction === 'location' ? (lang === 'fr' ? '/mois' : '/month') : ''
-  return `CHF ${groupe}.–${mois}`
-}
+  const mois = b.transaction === 'location' ? (lang === 'fr' ? ' / mois' : ' / month') : ''
+  return `${prixCHF(Math.round(b.prix))}${mois}`}
 
 /** « 4.5 pièces », « 1 pièce ». La demi-pièce se garde telle quelle : arrondir
  *  un 4.5 en 4 ou 5 change le bien qu'on décrit. */

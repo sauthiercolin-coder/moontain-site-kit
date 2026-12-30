@@ -1,4 +1,5 @@
 import { TYPES_BIEN, type FiltresBiens } from './biens'
+import { prixCHF } from './montants'
 
 // L'alerte « nouveaux biens » : dire en une phrase ce à quoi on s'abonne.
 //
@@ -7,13 +8,11 @@ import { TYPES_BIEN, type FiltresBiens } from './biens'
 // ce travail-là est loin d'être décoratif : quelqu'un s'apprête à confier son
 // adresse, il doit relire exactement ce qu'il demande. « Vous serez prévenu »
 // ne dit rien ; « appartement à louer, 4,5 pièces et plus, à Sion, jusqu'à
-// CHF 2 500.–/mois » se vérifie d'un coup d'œil.
+// CHF 2 500.- / mois » se vérifie d'un coup d'œil.
 //
 // La même phrase sert trois fois : sous le formulaire, dans le courriel de
 // confirmation, et dans l'écran de l'agence. Une seule source, donc aucun
 // risque qu'elles se contredisent.
-
-const nombre = (n: number): string => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
 
 const demiPiece = (p: number): string => (Number.isInteger(p) ? String(p) : String(p).replace(/\.0$/, ''))
 
@@ -40,10 +39,10 @@ export function critereLisible(f: FiltresBiens, lang: 'fr' | 'en' = 'fr'): strin
   if (f.prixMax != null && f.prixMax > 0) {
     // Le « /mois » n'apparaît que pour une location : sur une vente il ferait
     // lire un budget mensuel là où on parle d'un prix d'achat.
-    const suffixe = f.transaction === 'location' ? (fr ? '/mois' : '/month') : ''
+    const suffixe = f.transaction === 'location' ? (fr ? ' / mois' : ' / month') : ''
     morceaux.push(fr
-      ? `jusqu’à CHF ${nombre(f.prixMax)}.–${suffixe}`
-      : `up to CHF ${nombre(f.prixMax)}.–${suffixe}`)
+      ? `jusqu’à ${prixCHF(Math.round(f.prixMax))}${suffixe}`
+      : `up to ${prixCHF(Math.round(f.prixMax))}${suffixe}`)
   }
 
   return morceaux.join(', ')

@@ -1,4 +1,5 @@
 import type { Bien } from './biens'
+import { prixCHF } from './montants'
 
 // Ce qui se calcule sur la fiche d'un bien : le financement, les biens
 // voisins, le prix au mètre carré, l'échelle du certificat énergétique.
@@ -226,7 +227,7 @@ export function caracteristiques(d: DonneesCaracteristiques, lang: 'fr' | 'en' =
     d.placesExterieures ? `${d.placesExterieures} ${fr ? 'à l’extérieur' : 'outdoor'}` : null,
   ].filter(Boolean).join(fr ? ', ' : ', ')
   pousse(fr ? 'Places de parc' : 'Parking', parc || null)
-  pousse(fr ? 'Charges' : 'Service charges', d.charges != null && d.charges > 0 ? `CHF ${Math.round(d.charges)}.–${fr ? '/mois' : '/month'}` : null)
+  pousse(fr ? 'Charges' : 'Service charges', d.charges != null && d.charges > 0 ? `${prixCHF(Math.round(d.charges))}${fr ? ' / mois' : ' / month'}` : null)
   pousse(fr ? 'Disponible' : 'Available', d.disponibilite?.trim() || null)
   return out
 }
