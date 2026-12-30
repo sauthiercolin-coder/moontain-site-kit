@@ -9,13 +9,13 @@ import { filtrerBiens, type Bien } from '../src/biens'
 describe('la phrase des critères', () => {
   it('dit le type, la transaction, les pièces, le lieu et le budget', () => {
     expect(critereLisible({ transaction: 'location', type: 'appartement', lieu: 'Sion', piecesMin: 4.5, prixMax: 2500 }))
-      .toBe('Appartement à louer, 4.5 pièces et plus, à Sion, jusqu’à CHF 2 500.–/mois')
+      .toBe('Appartement à louer, 4.5 pièces et plus, à Sion, jusqu’à CHF 2 500.- / mois')
   })
 
   // Sur une vente, « /mois » ferait lire un budget mensuel là où on parle d'un
   // prix d'achat.
   it('ne met « /mois » que pour une location', () => {
-    expect(critereLisible({ transaction: 'vente', prixMax: 900000 })).toContain('jusqu’à CHF 900 000.–')
+    expect(critereLisible({ transaction: 'vente', prixMax: 900000 })).toContain('jusqu’à CHF 900 000.-')
     expect(critereLisible({ transaction: 'vente', prixMax: 900000 })).not.toContain('/mois')
   })
 
@@ -84,6 +84,6 @@ describe('l’alerte et la recherche voient la même chose', () => {
   })
 
   it('et la phrase décrit ce filtrage-là', () => {
-    expect(critereLisible(criteres)).toBe('Appartement à louer, 4.5 pièces et plus, à Sion, jusqu’à CHF 2 500.–/mois')
+    expect(critereLisible(criteres)).toBe('Appartement à louer, 4.5 pièces et plus, à Sion, jusqu’à CHF 2 500.- / mois')
   })
 })
