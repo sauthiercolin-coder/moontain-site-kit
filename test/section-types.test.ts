@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SECTION_TYPES, sectionContentSchema } from '../src/section-types'
+import { SECTION_TYPES, resolveVariant, sectionContentSchema } from '../src/section-types'
 import type { AgendaContent, MapContent } from '../src/types'
 
 // Bloc Carte réel du siège de Fiduciaire Roh (relevé en base le 21.09.2026).
@@ -74,5 +74,42 @@ describe('bloc « Prochains événements » (moduleAgenda)', () => {
     }
     expect(sectionContentSchema('moduleAgenda').safeParse({ nombre: 1 }).success).toBe(true)
     expect(sectionContentSchema('moduleAgenda').safeParse({ nombre: 12 }).success).toBe(true)
+  })
+})
+
+describe('bloc « Calculateur » (moduleCalcul)', () => {
+  it('existe, avec un en-tête par défaut valide', () => {
+    const def = SECTION_TYPES.moduleCalcul
+    expect(def.kind).toBe('singleton')
+    expect(sectionContentSchema('moduleCalcul').safeParse(def.defaultContent).success).toBe(true)
+  })
+  it('accepte les calculs connus et refuse les autres', () => {
+    const schema = sectionContentSchema('moduleCalcul')
+    expect(schema.safeParse({ calculs: ['heure'], lienLabel: 'En parler', lienHref: '/contact' }).success).toBe(true)
+    expect(schema.safeParse({ calculs: ['tva'] }).success).toBe(false)
+  })
+})
+
+describe('agenda en bande et carte des réalisations', () => {
+  it('l’agenda propose la variante « bande » après la liste', () => {
+    expect(SECTION_TYPES.moduleAgenda.variants.map(v => v.key)).toEqual(['default', 'bande'])
+    expect(resolveVariant('moduleAgenda', 'bande')).toBe('bande')
+    expect(resolveVariant('moduleAgenda', null)).toBe('default')
+  })
+  it('les réglages de la carte restent à l’enregistrement', () => {
+    const r = sectionContentSchema('projects').safeParse({ items: [], carte: true, carteTitre: 'Carte des mandats', carteTexte: 'Un repère par mandat.' })
+    expect(r.success && r.data).toMatchObject({ carte: true, carteTitre: 'Carte des mandats', carteTexte: 'Un repère par mandat.' })
+  })
+})
+
+describe('demande d’offre guidée', () => {
+  it('le contact propose la variante « demande », après les deux autres', () => {
+    expect(SECTION_TYPES.contact.variants.map(v => v.key)).toEqual(['default', 'coordonnees', 'demande'])
+    expect(resolveVariant('contact', 'demande')).toBe('demande')
+  })
+  it('le réglage du formulaire intelligent reste à l’enregistrement', () => {
+    const smart = { types: [{ key: 'reprendre', label: 'Reprendre une entreprise', estimate: { base: [2400, 3400] } }] }
+    const r = sectionContentSchema('contact').safeParse({ title: 'Demander une offre', ancre: 'demande', smart })
+    expect(r.success && r.data).toMatchObject({ ancre: 'demande', smart })
   })
 })

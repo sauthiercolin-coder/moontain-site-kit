@@ -1,7 +1,7 @@
 'use client'
 
 import { createContext, useContext, useRef, useState } from 'react'
-import { SECTION_TYPES } from '../section-types'
+import { CALCULS, LIBELLES_CALCULS, SECTION_TYPES } from '../section-types'
 import { NOMBRE_AGENDA } from '../evenements'
 import { ICONES_LIBRE, ICONES_LIEN } from '../types'
 import type { SectionType } from '../types'
@@ -16,7 +16,7 @@ import { cleEffective } from './alias'
 // fournis par l'app hôte (voir globals.css / site-editor.css).
 
 type Obj = Record<string, any>
-type Kind = 'text' | 'textarea' | 'image' | 'date' | 'boolean' | 'imagelist' | 'nombre' | 'lien'
+type Kind = 'text' | 'textarea' | 'image' | 'date' | 'boolean' | 'imagelist' | 'nombre' | 'lien' | 'choix'
 
 /** Les pages et modules du site, fournis par l'app hôte (voir SectionInspector).
  *  Un contexte plutôt qu'une propriété : les champs de lien sont posés à quatre
@@ -80,6 +80,10 @@ interface FieldSpec {
    *  refuser l'enregistrement du bloc entier. */
   min?: number
   max?: number
+  /** Champs « choix » uniquement : les cases proposées. La valeur est la
+   *  liste des cases cochées ; toutes décochées, la clé disparaît et le rendu
+   *  reprend sa valeur par défaut (toutes). */
+  options?: { value: string; label: string }[]
   /** L'autre nom sous lequel la valeur peut être enregistrée (`button` pour
    *  `cta`). L'inspecteur lit et écrit là où elle vit — voir alias.ts. */
   alias?: string
@@ -132,6 +136,7 @@ export const SECTION_HELP: Partial<Record<SectionType, string>> = {
   moduleEnvies: 'Votre client compose sa liste — mariage, naissance, anniversaire — et la partage. Ses proches achètent chez vous, et voient ce qui est déjà pris.',
   moduleFil: 'Une grille de visuels qui mène à votre profil Instagram. Vous la posez vous-même : elle ne dépend d’aucun jeton qui expire.',
   moduleBiens: 'Vos derniers biens à vendre ou à louer, avec un lien vers la recherche complète.',
+  moduleCalcul: 'Un calcul que le visiteur fait lui-même, chiffres en main : rien n’est envoyé, rien n’est à tenir à jour.',
 }
 
 // En-tête commun aux blocs « module » (titre + texte d'intro au-dessus du widget).
@@ -191,7 +196,7 @@ const SINGLETON_SPECS: Partial<Record<SectionType, GroupSpec[]>> = {
   contact: [
     { title: 'Contact', fields: [
       { key: 'title', label: 'Titre', kind: 'text' },
-      { key: 'subtitle', label: 'Sous-titre', help: 'Le formulaire de ce bloc est celui du site (ses envois arrivent dans « Demandes »). Pour un formulaire sur mesure, posez un bloc « Formulaire » et choisissez la mise en page « Coordonnées seules ».', kind: 'textarea' },
+      { key: 'subtitle', label: 'Sous-titre', help: 'Le formulaire de ce bloc est celui du site (ses envois arrivent dans « Demandes »). Pour un formulaire sur mesure, posez un bloc « Formulaire » et choisissez la mise en page « Coordonnées seules ». En mise en page « Demande d’offre guidée », les questions et l’estimation se règlent dans Équiper → Formulaire intelligent.', kind: 'textarea' },
     ] },
     { title: 'Coordonnées', fields: [
       { key: 'address', label: 'Adresse', help: 'Adresse, téléphone et e-mail : laissez vide pour reprendre la fiche Entreprise (Équiper → Entreprise).', kind: 'textarea' },
@@ -283,6 +288,17 @@ const SINGLETON_SPECS: Partial<Record<SectionType, GroupSpec[]>> = {
       { key: 'showSpecial', label: 'Les jours particuliers à venir', help: 'Jours fériés, vacances, horaires exceptionnels du mois.', kind: 'boolean', defaultOn: true },
     ] },
   ],
+  moduleCalcul: [
+    ...MODULE_HEADER_SPEC,
+    { title: 'Calculs proposés', fields: [
+      { key: 'calculs', label: 'Les calculs du bloc', help: 'Plusieurs : le visiteur passe de l’un à l’autre par des boutons.', kind: 'choix',
+        options: CALCULS.map(c => ({ value: c, label: LIBELLES_CALCULS[c] })) },
+    ] },
+    { title: 'Sous le résultat', fields: [
+      { key: 'lienLabel', label: 'Texte du lien', help: 'Optionnel. Ex. « En parler au premier entretien ».', kind: 'text' },
+      { key: 'lienHref', label: 'Lien', help: 'Une page du site (ex. /contact).', kind: 'lien' },
+    ] },
+  ],
   moduleAgenda: [
     ...MODULE_HEADER_SPEC,
     { title: 'Événements affichés', fields: [
@@ -315,6 +331,19 @@ const REPEAT_HEADER_SPEC: GroupSpec = {
   ],
 }
 
+// Réglages d'un bloc répétable au-delà de son en-tête, propres à un type.
+// La carte des réalisations se déduit du lieu de chacune : rien d'autre à
+// saisir que de l'allumer.
+const REPEAT_EXTRA_SPECS: Partial<Record<SectionType, GroupSpec[]>> = {
+  projects: [
+    { title: 'Carte des lieux', fields: [
+      { key: 'carte', label: 'Montrer la carte sous les réalisations', help: 'Un repère par réalisation, posé d’après son lieu (« Chalais », « Val d’Anniviers »). Un lieu introuvable n’a pas de repère. Sur le gabarit Conseil.', kind: 'boolean' },
+      { key: 'carteTitre', label: 'Titre de la carte', help: 'Vide : « Carte des mandats ».', kind: 'text' },
+      { key: 'carteTexte', label: 'Texte à côté de la carte', help: 'Optionnel. Un paragraphe par ligne.', kind: 'textarea' },
+    ] },
+  ],
+}
+
 const REPEAT_NOUN: Partial<Record<SectionType, string>> = {
   values: 'une valeur', features: 'un atout', process: 'une étape', services: 'un service',
   testimonials: 'un avis', projects: 'une réalisation', beforeAfter: 'une comparaison',
@@ -335,10 +364,30 @@ function bornerNombre(v: string, min?: number, max?: number): number | undefined
   return Math.min(max ?? Infinity, Math.max(min ?? -Infinity, n))
 }
 
-function FieldInput({ kind, value, placeholder, defaultOn, min, max, onChange, ImagePicker }: {
+function FieldInput({ kind, value, placeholder, defaultOn, min, max, options, onChange, ImagePicker }: {
   kind: Kind; value: any; placeholder?: string; defaultOn?: boolean; min?: number; max?: number
+  options?: { value: string; label: string }[]
   onChange: (v: any) => void; ImagePicker?: ImagePickerComponent
 }) {
+  if (kind === 'choix') {
+    const choisis: string[] = Array.isArray(value) ? value : []
+    // Rien de coché vaut « tout » : on l'affiche coché, comme le site le montre.
+    const coche = (v: string) => choisis.length === 0 || choisis.includes(v)
+    return (
+      <div className="stack" style={{ gap: 6 }}>
+        {(options ?? []).map(o => (
+          <label key={o.value} className="insp-check">
+            <input type="checkbox" checked={coche(o.value)} onChange={e => {
+              const avant = choisis.length ? choisis : (options ?? []).map(x => x.value)
+              const apres = e.target.checked ? [...avant, o.value] : avant.filter(x => x !== o.value)
+              const ordre = (options ?? []).map(x => x.value).filter(x => apres.includes(x))
+              onChange(ordre.length && ordre.length < (options ?? []).length ? ordre : undefined)
+            }} /> {o.label}
+          </label>
+        ))}
+      </div>
+    )
+  }
   if (kind === 'nombre') return (
     <input type="number" inputMode="numeric" step={1} min={min} max={max} value={value ?? ''} placeholder={placeholder}
       onChange={e => onChange(bornerNombre(e.target.value, min, max))} />
@@ -362,7 +411,7 @@ function Field({ spec, value, onChange, ImagePicker }: {
     <div className="insp-field">
       <label>{spec.label}</label>
       {spec.help && <p className="insp-help">{spec.help}</p>}
-      <FieldInput kind={spec.kind} value={value} placeholder={spec.placeholder} defaultOn={spec.defaultOn} min={spec.min} max={spec.max} onChange={onChange} ImagePicker={ImagePicker} />
+      <FieldInput kind={spec.kind} value={value} placeholder={spec.placeholder} defaultOn={spec.defaultOn} min={spec.min} max={spec.max} options={spec.options} onChange={onChange} ImagePicker={ImagePicker} />
     </div>
   )
 }
@@ -454,6 +503,14 @@ function RepeatableInspector({ type, content, onChange, ImagePicker }: {
           {REPEAT_HEADER_SPEC.fields.map(f => <Field key={f.key} spec={f} value={content?.[f.key]} onChange={v => setChamp(f.key, v)} ImagePicker={ImagePicker} />)}
         </div>
       </details>
+      {(REPEAT_EXTRA_SPECS[type] ?? []).map(g => (
+        <details key={g.title} className="insp-group" open={g.fields.some(f => content?.[f.key])}>
+          <summary><span className="insp-summary-title">{g.title}</span><Caret /></summary>
+          <div className="insp-fields">
+            {g.fields.map(f => <Field key={f.key} spec={f} value={content?.[f.key]} onChange={v => setChamp(f.key, v)} ImagePicker={ImagePicker} />)}
+          </div>
+        </details>
+      ))}
       {items.length === 0 && <p className="muted" style={{ fontSize: 13, marginBottom: 12 }}>Aucun élément pour l’instant.</p>}
       {items.map((item, i) => (
         <details key={i} className="insp-item" open={items.length <= 3}>

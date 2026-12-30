@@ -45,6 +45,14 @@ export type SectionTypeDef = RepeatableSectionTypeDef | SingletonSectionTypeDef
 
 const DEFAULT_VARIANT: SectionVariant[] = [{ key: 'default', label: 'Standard' }]
 
+/** Les calculs du bloc « Calculateur », dans l'ordre où ils sont proposés. */
+export const CALCULS = ['seuil', 'heure'] as const
+export type CalculId = typeof CALCULS[number]
+export const LIBELLES_CALCULS: Record<CalculId, string> = {
+  seuil: 'Le seuil de rentabilité',
+  heure: 'Le prix de revient d’une heure',
+}
+
 // L'ordre ici sert de position par défaut lors de la bascule des données
 // existantes (voir migration 115_migrate_site_content.sql côté moontain-gallerie).
 export const SECTION_TYPES: Record<SectionType, SectionTypeDef> = {
@@ -183,7 +191,13 @@ export const SECTION_TYPES: Record<SectionType, SectionTypeDef> = {
     // « coordonnees » : les coordonnées seules, sans le formulaire du site —
     // quand la page a déjà son bloc Formulaire. Lue par intrio ; les autres
     // gabarits rendent la mise en page standard.
-    variants: [{ key: 'default', label: 'Formulaire + coordonnées' }, { key: 'coordonnees', label: 'Coordonnées seules (sans formulaire)' }],
+    // « demande » : la demande d'offre guidée (étapes, estimation), réglée
+    // dans Formulaire intelligent, qui la range dans `smart`. Lue par conseil.
+    variants: [
+      { key: 'default', label: 'Formulaire + coordonnées' },
+      { key: 'coordonnees', label: 'Coordonnées seules (sans formulaire)' },
+      { key: 'demande', label: 'Demande d’offre guidée (formulaire intelligent)' },
+    ],
     defaultContent: { title: '', subtitle: '' },
   },
   faq: {
@@ -413,8 +427,15 @@ export const SECTION_TYPES: Record<SectionType, SectionTypeDef> = {
   // Le nombre est un vrai champ (1 à 12) plutôt que des variantes « 3 » et
   // « 6 » : une variante est une mise en page, et deux sources pour un même
   // nombre finiraient par se contredire.
+  // « bande » : la seule prochaine date encore ouverte, en une rangée sous un
+  // autre bloc (le journal de l'accueil, sur le gabarit Conseil). Les autres
+  // gabarits l'affichent comme la liste.
   moduleAgenda: {
-    key: 'moduleAgenda', label: 'Agenda — prochains événements', kind: 'singleton', variants: DEFAULT_VARIANT,
+    key: 'moduleAgenda', label: 'Agenda — prochains événements', kind: 'singleton',
+    variants: [
+      { key: 'default', label: 'Standard' },
+      { key: 'bande', label: 'Bande : le prochain rendez-vous seul' },
+    ],
     defaultContent: { title: 'Prochains événements', intro: '' },
   },
   moduleFidelite: {
@@ -456,6 +477,13 @@ export const SECTION_TYPES: Record<SectionType, SectionTypeDef> = {
   moduleEnvies: {
     key: 'moduleEnvies', label: 'Liste d’envies — à partager', kind: 'singleton', variants: DEFAULT_VARIANT,
     defaultContent: { title: 'Votre liste d’envies', intro: '' },
+  },
+  // Un calcul que le visiteur fait lui-même, sans rien envoyer : le seuil de
+  // rentabilité, le prix de revient d'une heure. Rien n'est saisi par le
+  // commerçant ; le bloc choisit seulement lesquels proposer.
+  moduleCalcul: {
+    key: 'moduleCalcul', label: 'Calculateur — à faire soi-même', kind: 'singleton', variants: DEFAULT_VARIANT,
+    defaultContent: { title: 'Faites le calcul', intro: '' },
   },
   // Bloc « Formulaire » : référence un formulaire (défini dans le CMS) par son id.
   // L'en-tête (titre/intro) est optionnel ; les champs viennent du formulaire.
@@ -782,6 +810,15 @@ const singletonSchemas: Partial<Record<SectionType, z.ZodTypeAny>> = {
   moduleEnvies: z.object({
     title: z.string().optional(),
     intro: z.string().optional(),
+  }),
+  // `calculs` absent ou vide : tous les calculs. Un identifiant inconnu est
+  // refusé ici ; le rendu ignore encore ceux qu'il ne connaît pas.
+  moduleCalcul: z.object({
+    title: z.string().optional(),
+    intro: z.string().optional(),
+    calculs: z.array(z.enum(CALCULS)).optional(),
+    lienLabel: z.string().optional(),
+    lienHref: z.string().optional(),
   }),
   form: z.object({ formId: z.string().optional(), title: z.string().optional(), intro: z.string().optional() }),
 }
