@@ -54,6 +54,7 @@ export type SectionType =
   | 'moduleDepot'
   | 'modulePhoto'
   | 'moduleEnvies'
+  | 'moduleCalcul'
   | 'moduleBiens'
   | 'form'
   | 'libre'
